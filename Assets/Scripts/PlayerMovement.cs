@@ -14,6 +14,9 @@ public class PlayerMovement : MonoBehaviour
     private float verticalSpeed;
     private float cameraPitch;
 
+    private Transform currentPlatform;
+    private Vector3 lastPlatformPosition;
+
     private void Start()
     {
         controller = GetComponent<CharacterController>();
@@ -26,7 +29,10 @@ public class PlayerMovement : MonoBehaviour
         Mouse mouse = Mouse.current;
 
         if (keyboard == null || mouse == null)
+        {
+            currentPlatform = null;
             return;
+        }
 
         if (keyboard.escapeKey.wasPressedThisFrame)
         {
@@ -34,9 +40,11 @@ public class PlayerMovement : MonoBehaviour
             Cursor.visible = true;
         }
 
-        // Click inside the Game view to capture the mouse again
+        // Click inside the Game view to capture the mouse again.
         if (Cursor.lockState != CursorLockMode.Locked)
         {
+            currentPlatform = null;
+
             if (mouse.leftButton.wasPressedThisFrame)
                 LockCursor();
 
@@ -51,12 +59,10 @@ public class PlayerMovement : MonoBehaviour
     {
         Vector2 mouseDelta = mouse.delta.ReadValue();
 
-        // Turn the whole player left and right
         transform.Rotate(
             Vector3.up * mouseDelta.x * mouseSensitivity
         );
 
-        // Tilt only the camera up and down
         cameraPitch -= mouseDelta.y * mouseSensitivity;
         cameraPitch = Mathf.Clamp(cameraPitch, -85f, 85f);
 
@@ -66,6 +72,15 @@ public class PlayerMovement : MonoBehaviour
 
     private void Move(Keyboard keyboard)
     {
+        // Follow the platform we stood on during the previous frame.
+        Vector3 platformMovement = Vector3.zero;
+
+        if (currentPlatform != null)
+        {
+            platformMovement =
+                currentPlatform.position - lastPlatformPosition;
+        }
+
         float horizontal = 0f;
         float forward = 0f;
 
@@ -78,7 +93,6 @@ public class PlayerMovement : MonoBehaviour
             transform.right * horizontal +
             transform.forward * forward;
 
-        // Prevent diagonal movement from being faster
         direction = Vector3.ClampMagnitude(direction, 1f);
 
         if (controller.isGrounded && verticalSpeed < 0f)
@@ -96,7 +110,29 @@ public class PlayerMovement : MonoBehaviour
         Vector3 velocity = direction * moveSpeed;
         velocity.y = verticalSpeed;
 
-        controller.Move(velocity * Time.deltaTime);
+        // Contact during Move will identify the platform beneath us.
+        currentPlatform = null;
+
+        controller.Move(
+            velocity * Time.deltaTime + platformMovement
+        );
+
+        if (currentPlatform != null)
+            lastPlatformPosition = currentPlatform.position;
+    }
+
+    private void OnControllerColliderHit(ControllerColliderHit hit)
+    {
+        // Only follow platforms underneath us while descending
+        // or standing still vertically.
+        if (hit.normal.y < 0.5f || verticalSpeed > 0f)
+            return;
+
+        MovingPlatform platform =
+            hit.collider.GetComponentInParent<MovingPlatform>();
+
+        if (platform != null)
+            currentPlatform = platform.transform;
     }
 
     private void LockCursor()
@@ -107,6 +143,7 @@ public class PlayerMovement : MonoBehaviour
 
     private void OnDisable()
     {
+        currentPlatform = null;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }
