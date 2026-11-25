@@ -1353,7 +1353,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 136213828768348902, guid: eded051879df4c147b9010199d240258, type: 3}
       propertyPath: m_Radius
-      value: 0.85
+      value: 0.88
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -2576,7 +2576,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 136213828768348902, guid: eded051879df4c147b9010199d240258, type: 3}
       propertyPath: m_Radius
-      value: 0.91
+      value: 1.09
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
