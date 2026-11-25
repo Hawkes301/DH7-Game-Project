@@ -18,8 +18,9 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float maxWallRunTime = 1.5f;
     [SerializeField] private float wallSlideSpeed = 0.5f;
     [SerializeField] private float wallJumpHeight = 1.5f;
-    [SerializeField] private float wallJumpPush = 6f;
-    [SerializeField] private float wallJumpCooldown = 0.4f;
+    [SerializeField] private float wallJumpPush = 7f;
+    [SerializeField] private float wallJumpCooldown = 0.2f;
+    [SerializeField] private float wallJumpAirControl = 2f;
 
     private CharacterController controller;
     private float verticalSpeed;
@@ -28,10 +29,13 @@ public class PlayerMovement : MonoBehaviour
     private Transform currentPlatform;
     private Vector3 lastPlatformPosition;
 
+    private Collider lastJumpedWall;
+    private Collider lastRunWall;
     private float wallRunTime;
     private float wallCooldown;
+
+    private bool wallJumpInProgress;
     private Vector3 wallJumpVelocity;
-    private bool hasWallJumped;
 
     private void Start()
     {
@@ -99,18 +103,15 @@ public class PlayerMovement : MonoBehaviour
 
         wallCooldown = Mathf.Max(0f, wallCooldown - deltaTime);
 
-        wallJumpVelocity = Vector3.MoveTowards(
-            wallJumpVelocity,
-            Vector3.zero,
-            10f * deltaTime
-        );
-
         bool grounded = controller.isGrounded;
 
         if (grounded)
         {
-            hasWallJumped = false;
+            lastJumpedWall = null;
+            lastRunWall = null;
             wallRunTime = 0f;
+            wallCooldown = 0f;
+            wallJumpInProgress = false;
             wallJumpVelocity = Vector3.zero;
 
             if (verticalSpeed < 0f)
@@ -139,7 +140,8 @@ public class PlayerMovement : MonoBehaviour
                 Mathf.Sqrt(jumpHeight * -2f * gravity);
         }
 
-        bool wallNearby = TryFindWall(out RaycastHit wallHit);
+        bool wallNearby =
+            TryFindWall(keyboard, out RaycastHit wallHit);
 
         Vector3 wallDirection = Vector3.zero;
 
@@ -153,61 +155,77 @@ public class PlayerMovement : MonoBehaviour
             wallDirection.y = 0f;
         }
 
-        bool holdingTowardsWall = wallNearby &&
-    (
-        // Wall on the left: hold A.
-        (Vector3.Dot(transform.right, wallHit.normal) > 0f &&
-         keyboard.aKey.isPressed) ||
-
-        // Wall on the right: hold D.
-        (Vector3.Dot(transform.right, wallHit.normal) < 0f &&
-         keyboard.dKey.isPressed)
-    );
-
         bool canWallRun =
             !grounded &&
-            !hasWallJumped &&
             keyboard.wKey.isPressed &&
-            holdingTowardsWall &&
             wallNearby &&
             wallDirection.sqrMagnitude > 0.1f &&
-            wallCooldown <= 0f &&
-            wallRunTime < maxWallRunTime;
+            wallCooldown <= 0f;
+
+        if (canWallRun)
+        {
+            // A different wall gives a fresh wall-running allowance.
+            if (lastRunWall != wallHit.collider)
+            {
+                lastRunWall = wallHit.collider;
+                wallRunTime = 0f;
+            }
+
+            canWallRun = wallRunTime < maxWallRunTime;
+        }
 
         if (canWallRun)
         {
             wallRunTime += deltaTime;
 
-            horizontalVelocity =
+            // Landing on a new wall ends the previous jump momentum.
+            wallJumpInProgress = false;
+            wallJumpVelocity = Vector3.zero;
+
+            Vector3 alongWall =
                 wallDirection.normalized * wallRunSpeed;
 
-            // Move slightly towards the wall to maintain contact.
-            horizontalVelocity -= wallHit.normal * 2f;
+            horizontalVelocity =
+                alongWall - wallHit.normal * 2f;
 
-            // Slowly slide down while running along the wall.
             verticalSpeed = -wallSlideSpeed;
 
             if (keyboard.spaceKey.wasPressedThisFrame)
             {
-                hasWallJumped = true;
+                lastJumpedWall = wallHit.collider;
 
                 verticalSpeed =
                     Mathf.Sqrt(wallJumpHeight * -2f * gravity);
 
+                // Preserve forward speed while pushing away.
                 wallJumpVelocity =
-                    wallHit.normal * wallJumpPush;
+                    alongWall + wallHit.normal * wallJumpPush;
 
+                wallJumpInProgress = true;
                 wallCooldown = wallJumpCooldown;
+
+                horizontalVelocity = wallJumpVelocity;
             }
         }
         else
         {
             verticalSpeed += gravity * deltaTime;
+
+            if (wallJumpInProgress)
+            {
+                // Allow gentle steering without immediately
+                // cancelling the sideways wall-jump momentum.
+                wallJumpVelocity = Vector3.MoveTowards(
+                    wallJumpVelocity,
+                    direction * moveSpeed,
+                    wallJumpAirControl * deltaTime
+                );
+
+                horizontalVelocity = wallJumpVelocity;
+            }
         }
 
-        Vector3 velocity =
-            horizontalVelocity + wallJumpVelocity;
-
+        Vector3 velocity = horizontalVelocity;
         velocity.y = verticalSpeed;
 
         currentPlatform = null;
@@ -226,7 +244,9 @@ public class PlayerMovement : MonoBehaviour
             lastPlatformPosition = currentPlatform.position;
     }
 
-    private bool TryFindWall(out RaycastHit wallHit)
+    private bool TryFindWall(
+        Keyboard keyboard,
+        out RaycastHit wallHit)
     {
         Vector3 origin =
             transform.TransformPoint(controller.center);
@@ -249,12 +269,19 @@ public class PlayerMovement : MonoBehaviour
             QueryTriggerInteraction.Ignore
         );
 
-        // Only accept roughly vertical walls.
-        foundRight = foundRight &&
-            Mathf.Abs(rightHit.normal.y) < 0.2f;
+        // Hold D for a wall on the right.
+        foundRight =
+            foundRight &&
+            keyboard.dKey.isPressed &&
+            Mathf.Abs(rightHit.normal.y) < 0.2f &&
+            rightHit.collider != lastJumpedWall;
 
-        foundLeft = foundLeft &&
-            Mathf.Abs(leftHit.normal.y) < 0.2f;
+        // Hold A for a wall on the left.
+        foundLeft =
+            foundLeft &&
+            keyboard.aKey.isPressed &&
+            Mathf.Abs(leftHit.normal.y) < 0.2f &&
+            leftHit.collider != lastJumpedWall;
 
         if (foundRight &&
             (!foundLeft || rightHit.distance <= leftHit.distance))
@@ -294,7 +321,12 @@ public class PlayerMovement : MonoBehaviour
     private void OnDisable()
     {
         currentPlatform = null;
+        wallJumpInProgress = false;
         wallJumpVelocity = Vector3.zero;
+        lastJumpedWall = null;
+        lastRunWall = null;
+        wallRunTime = 0f;
+        wallCooldown = 0f;
 
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
