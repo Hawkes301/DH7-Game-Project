@@ -23,6 +23,8 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float wallJumpAirControl = 2f;
 
     private CharacterController controller;
+    private WallClimbing wallClimbing;
+
     private float verticalSpeed;
     private float cameraPitch;
 
@@ -37,9 +39,16 @@ public class PlayerMovement : MonoBehaviour
     private bool wallJumpInProgress;
     private Vector3 wallJumpVelocity;
 
+    private bool launchQueued;
+    private bool padLaunchActive;
+    private Vector3 queuedLaunchVelocity;
+    private Vector3 padHorizontalVelocity;
+
     private void Start()
     {
         controller = GetComponent<CharacterController>();
+        wallClimbing = GetComponent<WallClimbing>();
+
         LockCursor();
     }
 
@@ -93,6 +102,83 @@ public class PlayerMovement : MonoBehaviour
     {
         float deltaTime = Time.deltaTime;
 
+        // Apply launches after the previous Move call has finished.
+        if (launchQueued)
+        {
+            launchQueued = false;
+            padLaunchActive = true;
+
+            verticalSpeed = queuedLaunchVelocity.y;
+
+            padHorizontalVelocity = new Vector3(
+                queuedLaunchVelocity.x,
+                0f,
+                queuedLaunchVelocity.z
+            );
+
+            currentPlatform = null;
+            wallJumpInProgress = false;
+            wallJumpVelocity = Vector3.zero;
+            lastJumpedWall = null;
+            lastRunWall = null;
+            wallRunTime = 0f;
+            wallCooldown = 0f;
+        }
+
+        // Climbing can interrupt a jump-pad launch.
+        if (wallClimbing != null && wallClimbing.enabled)
+        {
+            bool climbingNow = wallClimbing.TryMove(
+                keyboard,
+                deltaTime,
+                out Vector3 climbJump
+            );
+
+            if (climbingNow)
+            {
+                padLaunchActive = false;
+                launchQueued = false;
+                padHorizontalVelocity = Vector3.zero;
+
+                wallJumpInProgress = false;
+                wallJumpVelocity = Vector3.zero;
+
+                currentPlatform = null;
+                lastJumpedWall = null;
+                lastRunWall = null;
+                wallRunTime = 0f;
+
+                verticalSpeed = -2f;
+                return;
+            }
+
+            if (climbJump.sqrMagnitude > 0f)
+            {
+                padLaunchActive = false;
+                launchQueued = false;
+                padHorizontalVelocity = Vector3.zero;
+                currentPlatform = null;
+
+                verticalSpeed = climbJump.y;
+
+                wallJumpVelocity = new Vector3(
+                    climbJump.x,
+                    0f,
+                    climbJump.z
+                );
+
+                wallJumpInProgress = true;
+                wallCooldown = 0.4f;
+            }
+        }
+
+        // Pad launches keep their direction until landing or climbing.
+        if (padLaunchActive)
+        {
+            MovePadLaunch(deltaTime);
+            return;
+        }
+
         Vector3 platformMovement = Vector3.zero;
 
         if (currentPlatform != null)
@@ -101,7 +187,10 @@ public class PlayerMovement : MonoBehaviour
                 currentPlatform.position - lastPlatformPosition;
         }
 
-        wallCooldown = Mathf.Max(0f, wallCooldown - deltaTime);
+        wallCooldown = Mathf.Max(
+            0f,
+            wallCooldown - deltaTime
+        );
 
         bool grounded = controller.isGrounded;
 
@@ -164,7 +253,7 @@ public class PlayerMovement : MonoBehaviour
 
         if (canWallRun)
         {
-            // A different wall gives a fresh wall-running allowance.
+            // A different wall gives a fresh running allowance.
             if (lastRunWall != wallHit.collider)
             {
                 lastRunWall = wallHit.collider;
@@ -178,13 +267,13 @@ public class PlayerMovement : MonoBehaviour
         {
             wallRunTime += deltaTime;
 
-            // Landing on a new wall ends the previous jump momentum.
             wallJumpInProgress = false;
             wallJumpVelocity = Vector3.zero;
 
             Vector3 alongWall =
                 wallDirection.normalized * wallRunSpeed;
 
+            // Maintain contact with the wall.
             horizontalVelocity =
                 alongWall - wallHit.normal * 2f;
 
@@ -197,7 +286,6 @@ public class PlayerMovement : MonoBehaviour
                 verticalSpeed =
                     Mathf.Sqrt(wallJumpHeight * -2f * gravity);
 
-                // Preserve forward speed while pushing away.
                 wallJumpVelocity =
                     alongWall + wallHit.normal * wallJumpPush;
 
@@ -213,8 +301,6 @@ public class PlayerMovement : MonoBehaviour
 
             if (wallJumpInProgress)
             {
-                // Allow gentle steering without immediately
-                // cancelling the sideways wall-jump momentum.
                 wallJumpVelocity = Vector3.MoveTowards(
                     wallJumpVelocity,
                     direction * moveSpeed,
@@ -238,6 +324,36 @@ public class PlayerMovement : MonoBehaviour
             verticalSpeed > 0f)
         {
             verticalSpeed = 0f;
+        }
+
+        if (currentPlatform != null)
+            lastPlatformPosition = currentPlatform.position;
+    }
+
+    private void MovePadLaunch(float deltaTime)
+    {
+        verticalSpeed += gravity * deltaTime;
+
+        Vector3 velocity = padHorizontalVelocity;
+        velocity.y = verticalSpeed;
+
+        currentPlatform = null;
+
+        CollisionFlags collisions =
+            controller.Move(velocity * deltaTime);
+
+        if ((collisions & CollisionFlags.Above) != 0 &&
+            verticalSpeed > 0f)
+        {
+            verticalSpeed = 0f;
+        }
+
+        if ((collisions & CollisionFlags.Below) != 0 &&
+            verticalSpeed <= 0f)
+        {
+            padLaunchActive = false;
+            padHorizontalVelocity = Vector3.zero;
+            verticalSpeed = -2f;
         }
 
         if (currentPlatform != null)
@@ -305,6 +421,16 @@ public class PlayerMovement : MonoBehaviour
         if (hit.normal.y < 0.5f || verticalSpeed > 0f)
             return;
 
+        JumpPad pad =
+            hit.collider.GetComponentInParent<JumpPad>();
+
+        if (pad != null)
+        {
+            queuedLaunchVelocity = pad.GetLaunchVelocity();
+            launchQueued = true;
+            return;
+        }
+
         MovingPlatform platform =
             hit.collider.GetComponentInParent<MovingPlatform>();
 
@@ -321,12 +447,19 @@ public class PlayerMovement : MonoBehaviour
     private void OnDisable()
     {
         currentPlatform = null;
+
         wallJumpInProgress = false;
         wallJumpVelocity = Vector3.zero;
         lastJumpedWall = null;
         lastRunWall = null;
         wallRunTime = 0f;
         wallCooldown = 0f;
+
+        launchQueued = false;
+        padLaunchActive = false;
+        queuedLaunchVelocity = Vector3.zero;
+        padHorizontalVelocity = Vector3.zero;
+        verticalSpeed = 0f;
 
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
