@@ -11078,17 +11078,29 @@ PrefabInstance:
       propertyPath: wallRunLayers.m_Bits
       value: 64
       objectReference: {fileID: 0}
+    - target: {fileID: 5705650086783476432, guid: 93e7966b2a58cdc42b56c97d91de2293, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5705650086783476432, guid: 93e7966b2a58cdc42b56c97d91de2293, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 5705650086783476432, guid: 93e7966b2a58cdc42b56c97d91de2293, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 5779620777351724507, guid: 93e7966b2a58cdc42b56c97d91de2293, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0.63933
       objectReference: {fileID: 0}
     - target: {fileID: 5779620777351724507, guid: 93e7966b2a58cdc42b56c97d91de2293, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.78575
+      value: -0.696
       objectReference: {fileID: 0}
     - target: {fileID: 5779620777351724507, guid: 93e7966b2a58cdc42b56c97d91de2293, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 76.26
+      value: -13.04
       objectReference: {fileID: 0}
     - target: {fileID: 6442211533943429774, guid: 93e7966b2a58cdc42b56c97d91de2293, type: 3}
       propertyPath: m_LocalPosition.x
