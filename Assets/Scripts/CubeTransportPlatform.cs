@@ -46,19 +46,16 @@ public class CubeTransportPlatform : MonoBehaviour
         levelRotation = body.rotation;
         body.position = startPoint.position;
 
-        // Lower the +X edge to unload the cube.
         Quaternion tippedRotation =
             Quaternion.AngleAxis(tipAngle, Vector3.back) *
             levelRotation;
 
         while (true)
         {
-            // Only depart with a released cube and no player aboard.
             yield return WaitForCube();
 
             yield return MoveTo(endPoint.position);
 
-            // Let the cube settle before tipping.
             yield return new WaitForSeconds(1f);
 
             yield return RotateTo(tippedRotation);
@@ -103,7 +100,6 @@ public class CubeTransportPlatform : MonoBehaviour
         {
             yield return new WaitForFixedUpdate();
 
-            // Pause if the player jumps onto the transport.
             if (IsPlayerAbove())
                 continue;
 
@@ -128,7 +124,6 @@ public class CubeTransportPlatform : MonoBehaviour
         {
             yield return new WaitForFixedUpdate();
 
-            // Pause tipping if the player is aboard.
             if (IsPlayerAbove())
                 continue;
 

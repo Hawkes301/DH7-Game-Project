@@ -127,7 +127,6 @@ public class WallClimbing : MonoBehaviour
 
         Vector3 feet = FeetPosition();
 
-        // Begin the pull-up before the lower ray loses the wall.
         float heightRemaining = climbExit.position.y - feet.y;
 
         if (heightRemaining <= pullUpStartDistance)
@@ -146,7 +145,6 @@ public class WallClimbing : MonoBehaviour
 
             pullUpTime = 0f;
 
-            // Back away slightly to clear a small overhanging lip.
             targetFeet =
                 feet + wallNormal * pullBackDistance;
 
@@ -218,7 +216,6 @@ public class WallClimbing : MonoBehaviour
             pullUpSpeed * deltaTime
         );
 
-        // Move through the controller so solid objects still block us.
         controller.Move(nextFeet - feet);
 
         if (Vector3.Distance(

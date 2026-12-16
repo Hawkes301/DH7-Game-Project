@@ -102,7 +102,6 @@ public class PlayerMovement : MonoBehaviour
     {
         float deltaTime = Time.deltaTime;
 
-        // Apply launches after the previous Move call has finished.
         if (launchQueued)
         {
             launchQueued = false;
@@ -125,7 +124,6 @@ public class PlayerMovement : MonoBehaviour
             wallCooldown = 0f;
         }
 
-        // Climbing can interrupt a jump-pad launch.
         if (wallClimbing != null && wallClimbing.enabled)
         {
             bool climbingNow = wallClimbing.TryMove(
@@ -172,7 +170,6 @@ public class PlayerMovement : MonoBehaviour
             }
         }
 
-        // Pad launches keep their direction until landing or climbing.
         if (padLaunchActive)
         {
             MovePadLaunch(deltaTime);
@@ -253,7 +250,6 @@ public class PlayerMovement : MonoBehaviour
 
         if (canWallRun)
         {
-            // A different wall gives a fresh running allowance.
             if (lastRunWall != wallHit.collider)
             {
                 lastRunWall = wallHit.collider;
@@ -273,7 +269,6 @@ public class PlayerMovement : MonoBehaviour
             Vector3 alongWall =
                 wallDirection.normalized * wallRunSpeed;
 
-            // Maintain contact with the wall.
             horizontalVelocity =
                 alongWall - wallHit.normal * 2f;
 
@@ -385,14 +380,12 @@ public class PlayerMovement : MonoBehaviour
             QueryTriggerInteraction.Ignore
         );
 
-        // Hold D for a wall on the right.
         foundRight =
             foundRight &&
             keyboard.dKey.isPressed &&
             Mathf.Abs(rightHit.normal.y) < 0.2f &&
             rightHit.collider != lastJumpedWall;
 
-        // Hold A for a wall on the left.
         foundLeft =
             foundLeft &&
             keyboard.aKey.isPressed &&

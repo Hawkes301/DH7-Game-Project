@@ -25,11 +25,9 @@ public class ObjectRecall : MonoBehaviour
 
     public void Recall()
     {
-        // Stop the object from continuing its fall.
         body.linearVelocity = Vector3.zero;
         body.angularVelocity = Vector3.zero;
 
-        // Return it to its original position and rotation.
         body.position = startingPosition;
         body.rotation = startingRotation;
 

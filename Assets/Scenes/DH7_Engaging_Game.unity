@@ -11063,6 +11063,10 @@ PrefabInstance:
     m_TransformParent: {fileID: 0}
     m_Modifications:
     - target: {fileID: 5176581524593016508, guid: 93e7966b2a58cdc42b56c97d91de2293, type: 3}
+      propertyPath: moveSpeed
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 5176581524593016508, guid: 93e7966b2a58cdc42b56c97d91de2293, type: 3}
       propertyPath: wallJumpPush
       value: 4
       objectReference: {fileID: 0}
